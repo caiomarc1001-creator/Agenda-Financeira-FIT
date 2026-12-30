@@ -29,14 +29,15 @@
 .hdr {
   --hamb-w: clamp(38px, 3.2vw, 46px); /* largura do botão de menu; o logotipo termina a essa distância dele */
   --logo-span: min(calc(var(--side-w) + 14px - var(--hamb-w)), 330px);
-  position: relative; z-index: 5000; display: flex; padding: 12px; min-height: calc(var(--logo-span) * .36 + 58px); max-width: 100%;
+  --logo-w: calc(var(--logo-span) * .9); /* logotipo 10% menor, centralizado entre a borda da tela e o botão de menu */
+  position: relative; z-index: 5000; display: flex; padding: 12px; min-height: calc(var(--logo-w) * .36 + 58px); max-width: 100%;
   background-image: var(--hdr-img); background-color: var(--hdr-col); border-bottom: var(--hdr-border); box-shadow: var(--hdr-shadow); color: var(--hdrtxt-color);
 }
-.headerAligned { position: relative; z-index: 5; width: 100%; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr) auto; align-items: stretch; align-content: center; gap: 12px; min-height: calc(var(--logo-span) * .36 + 34px); }
+.headerAligned { position: relative; z-index: 5; width: 100%; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr) auto; align-items: stretch; align-content: center; gap: 12px; min-height: calc(var(--logo-w) * .36 + 34px); }
 .headerAligned > * { min-width: 0; } /* o Safari não encolhe itens de grade sem isto e o cabeçalho passa da tela */
-.compactBrand { display: flex; align-items: center; justify-content: flex-end; min-width: 0; margin: 0 calc(var(--hamb-w) - 12px) 0 -2px; } /* da borda da tela até uma largura-de-botão antes do menu */
+.compactBrand { display: flex; align-items: center; justify-content: flex-end; min-width: 0; margin: 0 calc(var(--hamb-w) - 12px) 0 -2px; } /* afasta o logotipo do botão de menu pela largura do próprio botão (grid gap 12 + margem) */
 .compactBrand h1.logo { line-height: 0; }
-.logo svg { display: block; width: 100%; max-width: 330px; height: auto; overflow: visible; }
+.logo svg { display: block; width: var(--logo-w); max-width: 100%; height: auto; overflow: visible; }
 .logo .logoMark { fill: var(--acc); }
 .logo text { font-family: var(--font); font-weight: 1000; fill: currentColor; color: var(--ui-header-text); }
 .logo .logoA { font-size: 50px; } .logo .logoB { font-size: 33px; } /* as duas palavras em destaque, de ponta a ponta */
@@ -50,7 +51,6 @@
 .primaryButtons .btn { min-height: clamp(40px, 3.33vw, 48px); min-width: 0; padding: 0 clamp(14px, 1.4vw, 22px); font-size: var(--ui-fs); font-weight: 1000; }
 .mFoot.authOnly { display: none; }
 body[data-auth="on"] .mFoot.authOnly { display: flex; }
-.activeScreenBadge { cursor: default; }
 
 .hambWrap { position: relative; z-index: 300; }
 .hambBtn {

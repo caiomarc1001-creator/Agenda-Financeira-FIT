@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agenda de Plantões & Produtividade</title>
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/themes.css">
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/screens.css">
-<link rel="stylesheet" href="css/crm.css">
-<link rel="stylesheet" href="css/decor.css">
-<link rel="stylesheet" href="css/responsive.css">
+<link rel="stylesheet" href="css/base.css?v=20261230a">
+<link rel="stylesheet" href="css/themes.css?v=20261230a">
+<link rel="stylesheet" href="css/app.css?v=20261230a">
+<link rel="stylesheet" href="css/screens.css?v=20261230a">
+<link rel="stylesheet" href="css/crm.css?v=20261230a">
+<link rel="stylesheet" href="css/decor.css?v=20261230a">
+<link rel="stylesheet" href="css/responsive.css?v=20261230a">
 </head>
 <body data-theme="senna_brasil" data-auth="off">
 
@@ -50,7 +50,7 @@
       <div class="primaryButtons">
         <button class="btn primary" id="btnLoginTop" type="button">Cadastro/Login</button>
         <button class="btn" id="btnPay" type="button">Regras de pagamento</button>
-        <button class="btn activeScreenBadge" id="activeScreenBadge" type="button" aria-live="polite">Agenda</button>
+        <button class="btn danger" id="btnLogoutTop" type="button">Logout</button>
       </div>
     </div>
     <div class="saveDock">
@@ -58,7 +58,6 @@
         <div class="userName" id="userDisplayName">Não conectado</div>
         <div class="userEmail" id="userDisplayEmail">Faça login para ver sua agenda</div>
       </div>
-      <button class="btn danger" id="btnLogoutTop" type="button">Logout</button>
       <div class="statusPill saved" id="savePill"><span class="statusDot"></span><span id="saveLabel">Salvo</span></div>
     </div>
   </div>
@@ -257,6 +256,7 @@
             <div><div class="lbl">Valor</div><input class="input" id="personalExpenseValue" type="number" min="0" step="0.01" placeholder="0,00"></div>
             <div><div class="lbl">Status</div><select class="input" id="personalExpenseStatus"><option value="pending">Pendente</option><option value="paid">Pago</option></select></div>
             <div><div class="lbl">Recorrência</div><select class="input" id="personalExpenseRecurrence"><option value="none">Não repete</option><option value="monthly">Mensal</option></select></div>
+            <div class="span2" id="personalExpenseUntilBox" hidden><div class="lbl">Término (último mês) — em branco, repete sem fim</div><input class="input" id="personalExpenseUntil" type="month"></div>
             <div class="span2"><div class="lbl">Observações</div><input class="input" id="personalExpenseNotes" placeholder="Anotações rápidas"></div>
           </div>
           <div class="mFoot"><button class="mBtn ghost" id="personalExpenseClear" type="button">Limpar</button><button class="mBtn primary" id="personalExpenseSave" type="button">Salvar despesa</button></div>
@@ -401,6 +401,18 @@
   </div>
 </div>
 
+<div class="ov" id="ovExpenseScope">
+  <div class="modal">
+    <div class="mHead"><h3 id="pfScopeTitle">Alterar despesa mensal</h3><button class="closeX" id="pfScopeClose" type="button">✕</button></div>
+    <div class="helper" id="pfScopeHelp"></div>
+    <div class="row2 mt12">
+      <div><div class="lbl">Mês inicial</div><input class="input" id="pfScopeFrom" type="month"></div>
+      <div><div class="lbl">Mês final (só para período)</div><input class="input" id="pfScopeTo" type="month"></div>
+    </div>
+    <div class="mFoot"><button class="mBtn scopeBtn" data-pf-scope="one" type="button"></button><button class="mBtn scopeBtn" data-pf-scope="onward" type="button"></button><button class="mBtn scopeBtn" data-pf-scope="period" type="button"></button><button class="mBtn scopeBtn" data-pf-scope="all" type="button"></button></div>
+  </div>
+</div>
+
 <div class="ov" id="ovRetroDelScope">
   <div class="modal">
     <div class="mHead"><h3>Excluir retroativos</h3><button class="closeX" id="retroDelScopeClose" type="button">✕</button></div>
@@ -499,6 +511,7 @@
           <div><div class="lbl">Confirmar nova senha</div><input class="input" id="accountNewPasswordConfirm" type="password" placeholder="repita a nova senha" autocomplete="new-password" autocapitalize="off" spellcheck="false"></div>
         </div>
       </div>
+      <div class="small" id="siteVersion">Versão do site: 2026.12.30-a</div>
       <div class="mFoot">
         <button class="mBtn primary" id="btnUpdateProfile" type="button">Salvar nome</button>
         <button class="mBtn" id="btnChangePassword" type="button">Trocar senha</button>
@@ -652,22 +665,22 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="js/util.js"></script>
-<script src="js/state.js"></script>
-<script src="js/cloud.js"></script>
-<script src="js/backup.js"></script>
-<script src="js/finance.js"></script>
-<script src="js/calendar.js"></script>
-<script src="js/event-form.js"></script>
-<script src="js/event-actions.js"></script>
-<script src="js/panels.js"></script>
-<script src="js/surgery.js"></script>
-<script src="js/crm.js"></script>
-<script src="js/personal.js"></script>
-<script src="js/admin.js"></script>
-<script src="js/reports.js"></script>
-<script src="js/theme.js"></script>
-<script src="js/contrast.js"></script>
-<script src="js/main.js"></script>
+<script src="js/util.js?v=20261230a"></script>
+<script src="js/state.js?v=20261230a"></script>
+<script src="js/cloud.js?v=20261230a"></script>
+<script src="js/backup.js?v=20261230a"></script>
+<script src="js/finance.js?v=20261230a"></script>
+<script src="js/calendar.js?v=20261230a"></script>
+<script src="js/event-form.js?v=20261230a"></script>
+<script src="js/event-actions.js?v=20261230a"></script>
+<script src="js/panels.js?v=20261230a"></script>
+<script src="js/surgery.js?v=20261230a"></script>
+<script src="js/crm.js?v=20261230a"></script>
+<script src="js/personal.js?v=20261230a"></script>
+<script src="js/admin.js?v=20261230a"></script>
+<script src="js/reports.js?v=20261230a"></script>
+<script src="js/theme.js?v=20261230a"></script>
+<script src="js/contrast.js?v=20261230a"></script>
+<script src="js/main.js?v=20261230a"></script>
 </body>
 </html>

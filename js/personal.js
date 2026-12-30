@@ -1,5 +1,7 @@
-/* Despesas pessoais: lançamentos (com recorrência mensal e ajustes por mês) ligados ao faturamento da Agenda. */
-const PersonalForm = { editingId: null };
+/* Despesas pessoais: lançamentos (com recorrência mensal, término e alterações por alcance) ligados ao faturamento da Agenda.
+   Despesa mensal: `until` = último mês (opcional); `rules` = alterações/exclusões por período, a última vence
+   ({ from, to ('' = sem fim), skip | patch: { value, day, desc, category, notes } }); `months` = pago/pendente e ordem por mês. */
+const PersonalForm = { editingId: null, editKey: '', pending: null };
 const expenses = () => state.personalExpenses ||= [];
 
 function personalBounds() {
@@ -9,18 +11,28 @@ function personalBounds() {
   return { y, m: mo, key: `${m[1]}-${m[2]}`, ...monthRange(y, mo) };
 }
 
-/* Visão de uma despesa no mês: valor/status/observação podem ter ajuste específico do mês. */
+const keyAdd = (key, n) => { const [y, m] = key.split('-').map(Number), r = monthAdd(y, m - 1, n); return monthKey(r.y, r.m); };
+const keyDiff = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+const keyBR = key => `${key.slice(5, 7)}/${key.slice(0, 4)}`;
+const rulesAt = (exp, key) => exp.recurrence === 'monthly' ? (exp.rules || []).filter(r => r.from <= key && (!r.to || key <= r.to)) : [];
+
+/* Visão de uma despesa no mês, já com as alterações que valem para ele. */
 function expenseView(exp, b) {
   const o = (exp.months && typeof exp.months === 'object' && exp.months[b.key]) || {}, monthly = exp.recurrence === 'monthly';
-  const day = Math.max(1, Math.min(31, Number(String(exp.date || '').slice(8, 10)) || 1));
+  const patch = Object.assign({}, ...rulesAt(exp, b.key).map(r => r.patch || {})), base = { ...exp, ...patch };
+  const day = Math.max(1, Math.min(31, Number(patch.day || String(exp.date || '').slice(8, 10)) || 1));
   return {
-    ...exp, _id: exp.id, _key: b.key,
+    ...base, _id: exp.id, _key: b.key,
     _date: !exp.date ? '' : monthly ? `${b.key}-${pad2(Math.min(day, new Date(b.y, b.m + 1, 0).getDate()))}` : exp.date,
-    _value: Number(o.value ?? exp.value ?? 0), _status: String(o.status ?? (monthly ? 'pending' : (exp.status || 'pending'))),
-    _notes: String(o.notes ?? exp.notes ?? ''), _order: Number(o.order ?? exp.order ?? 0)
+    _value: Number(o.value ?? base.value ?? 0), _status: String(o.status ?? (monthly ? 'pending' : (exp.status || 'pending'))),
+    _notes: String(o.notes ?? base.notes ?? ''), _order: Number(o.order ?? exp.order ?? 0)
   };
 }
-const occursInMonth = (exp, b) => !!exp.date && (exp.recurrence === 'monthly' ? exp.date <= b.to : exp.date >= b.from && exp.date <= b.to);
+function occursInMonth(exp, b) {
+  if (!exp.date) return false;
+  if (exp.recurrence !== 'monthly') return exp.date >= b.from && exp.date <= b.to;
+  return exp.date <= b.to && (!exp.until || b.key <= exp.until) && !rulesAt(exp, b.key).some(r => r.skip);
+}
 
 function visibleExpenses() {
   const b = personalBounds(), q = $('personalExpenseSearch').value.trim().toLowerCase(), status = $('personalExpenseFilterStatus').value || 'all', sort = $('personalExpenseSort').value || state.ui.personalExpenseSort || 'manual';
@@ -37,7 +49,7 @@ function expenseHtml(e) {
   const paid = e._status === 'paid', id = escAttr(e._id);
   return `<details class="personalExpenseItem">
     <summary class="personalExpenseSummary">
-      <span><b>${esc(e.desc || 'Despesa sem descrição')}</b><small>${esc(e.category || 'Sem categoria')} · vence ${dateBR(e._date || e.date)}${e.recurrence === 'monthly' ? ` · mensal · competência ${esc(e._key)}` : ''}</small></span>
+      <span><b>${esc(e.desc || 'Despesa sem descrição')}</b><small>${esc(e.category || 'Sem categoria')} · vence ${dateBR(e._date || e.date)}${e.recurrence === 'monthly' ? ` · mensal${e.until ? ` até ${keyBR(e.until)}` : ''} · competência ${keyBR(e._key)}` : ''}</small></span>
       <strong>${fmtMoney(e._value)}</strong><em class="${paid ? 'paid' : 'pending'}">${paid ? 'Pago' : 'Pendente'}</em>
     </summary>
     <div class="personalExpenseDetails"><div class="helper">${esc(e._notes || 'Sem observações.')}</div>
@@ -67,45 +79,105 @@ function renderPersonal() {
   $('personalExpenseList').innerHTML = list.length ? list.map(expenseHtml).join('') : '<div class="crmEmpty">Nenhuma despesa encontrada neste mês.</div>';
 }
 
+function refreshUntilField() {
+  $('personalExpenseUntilBox').hidden = $('personalExpenseRecurrence').value !== 'monthly';
+}
+
 function clearExpenseForm() {
   PersonalForm.editingId = null;
-  ['personalExpenseDesc', 'personalExpenseCategory', 'personalExpenseDate', 'personalExpenseValue', 'personalExpenseNotes'].forEach(id => { $(id).value = ''; });
+  ['personalExpenseDesc', 'personalExpenseCategory', 'personalExpenseDate', 'personalExpenseValue', 'personalExpenseNotes', 'personalExpenseUntil'].forEach(id => { $(id).value = ''; });
   $('personalExpenseStatus').value = 'pending';
   $('personalExpenseRecurrence').value = 'none';
   $('personalExpenseSave').textContent = 'Salvar despesa';
+  refreshUntilField();
 }
 
-/* Em despesas mensais, valor/status/observação editados valem só para o mês em exibição. */
+function readExpenseForm() {
+  const recurrence = $('personalExpenseRecurrence').value || 'none';
+  return {
+    desc: $('personalExpenseDesc').value.trim(), category: $('personalExpenseCategory').value.trim(), date: $('personalExpenseDate').value,
+    value: Number($('personalExpenseValue').value || 0), status: $('personalExpenseStatus').value || 'pending', recurrence,
+    notes: $('personalExpenseNotes').value.trim(), until: recurrence === 'monthly' ? $('personalExpenseUntil').value : ''
+  };
+}
+
+const finishExpenseForm = () => { save(); clearExpenseForm(); renderPersonal(); };
+
+/* Em despesa mensal já existente, só o que foi mudado no formulário é alterado, no alcance escolhido. */
 function saveExpense() {
-  const desc = $('personalExpenseDesc').value.trim(), value = Number($('personalExpenseValue').value || 0), date = $('personalExpenseDate').value;
-  if (!desc) return alert('Informe a descrição da despesa.');
-  if (!date) return alert('Informe o vencimento da despesa.');
-  if (!(value > 0)) return alert('Informe um valor maior que zero.');
-  pushHistory();
-  const now = nowISO(), key = personalBounds().key, list = expenses();
-  const status = $('personalExpenseStatus').value || 'pending', recurrence = $('personalExpenseRecurrence').value || 'none', notes = $('personalExpenseNotes').value.trim(), category = $('personalExpenseCategory').value.trim();
+  const f = readExpenseForm(), list = expenses(), now = nowISO();
+  if (!f.desc) return alert('Informe a descrição da despesa.');
+  if (!f.date) return alert('Informe o vencimento da despesa.');
+  if (!(f.value > 0)) return alert('Informe um valor maior que zero.');
   const prev = PersonalForm.editingId ? list.find(x => x.id === PersonalForm.editingId) : null;
-  const model = { id: PersonalForm.editingId || uid(), desc, category, date, value, status, recurrence, notes, updatedAt: now };
+  const scoped = prev && prev.recurrence === 'monthly' && f.recurrence === 'monthly';
+  const start = scoped ? String(prev.date).slice(0, 7) : f.date.slice(0, 7);
+  if (f.until && f.until < start) return alert(`O término não pode ser antes do início (${keyBR(start)}).`);
 
   if (!prev) {
-    const created = { ...model, order: list.length ? Math.max(...list.map(x => Number(x.order || 0))) + 1 : 1, createdAt: now };
-    if (recurrence === 'monthly') { created.months = { [key]: { value, status, notes, updatedAt: now } }; created.status = 'pending'; }
-    list.push(created);
-  } else {
-    const i = list.indexOf(prev);
-    if (prev.recurrence === 'monthly') {
-      const baseDate = String(prev.date || date), day = date.slice(8, 10);
-      const months = { ...(prev.months || {}), [key]: { ...(prev.months?.[key] || {}), value, status, notes, updatedAt: now } };
-      const updated = { ...prev, months, desc, category, date: /^\d{4}-\d{2}-\d{2}$/.test(baseDate) && /^\d{2}$/.test(day) ? baseDate.slice(0, 8) + day : date, recurrence, updatedAt: now };
-      if (recurrence !== 'monthly') Object.assign(updated, { value, status, notes });
-      list[i] = updated;
-    } else {
-      const updated = { ...prev, ...model };
-      if (recurrence === 'monthly') { updated.months = { ...(updated.months || {}), [key]: { ...(updated.months?.[key] || {}), value, status, notes, updatedAt: now } }; updated.status = 'pending'; }
-      list[i] = updated;
+    pushHistory();
+    const { until, ...data } = f, created = { id: uid(), ...data, order: list.length ? Math.max(...list.map(x => Number(x.order || 0))) + 1 : 1, createdAt: now, updatedAt: now };
+    if (f.recurrence === 'monthly') {
+      if (until) created.until = until;
+      created.months = f.status === 'paid' ? { [start]: { status: 'paid', updatedAt: now } } : {};
+      created.status = 'pending';
     }
+    list.push(created);
+    return finishExpenseForm();
   }
-  save(); clearExpenseForm(); renderPersonal();
+
+  if (!scoped) {
+    pushHistory();
+    const i = list.indexOf(prev), { until, ...data } = f, updated = { ...prev, ...data, updatedAt: now };
+    delete updated.until;
+    delete updated.rules;
+    if (f.recurrence === 'monthly') {
+      if (until) updated.until = until;
+      updated.months = { [start]: { status: f.status, updatedAt: now } };
+      updated.status = 'pending';
+    }
+    list[i] = updated;
+    return finishExpenseForm();
+  }
+
+  const key = PersonalForm.editKey, [y, m] = key.split('-').map(Number), v = expenseView(prev, { y, m: m - 1, key });
+  const changes = {};
+  if (f.desc !== String(v.desc || '')) changes.desc = f.desc;
+  if (f.category !== String(v.category || '')) changes.category = f.category;
+  if (f.value !== v._value) changes.value = f.value;
+  if (f.notes !== v._notes) changes.notes = f.notes;
+  if (f.date.slice(8, 10) !== v._date.slice(8, 10)) changes.day = f.date.slice(8, 10);
+  const pending = { id: prev.id, key, changes, shift: keyDiff(v._date.slice(0, 7), f.date.slice(0, 7)), status: f.status !== v._status ? f.status : '', until: f.until };
+  if (Object.keys(changes).length || pending.shift) return openExpenseScope('edit', pending);
+  pushHistory();
+  applyExpenseBasics(prev, pending);
+  finishExpenseForm();
+}
+
+/* Término vale para a despesa toda; pago/pendente, só para o mês que estava na tela. */
+function applyExpenseBasics(exp, p) {
+  if (p.until) exp.until = p.until; else delete exp.until;
+  if (p.status) { exp.months ||= {}; Object.assign(exp.months[p.key] ||= {}, { status: p.status, updatedAt: nowISO() }); }
+  exp.updatedAt = nowISO();
+}
+
+/* Aplica as mudanças de `from` até `to` ('' = sem fim); sem `from`, vale para a despesa toda. */
+function applyExpenseChanges(exp, changes, from = '', to = '') {
+  const fields = Object.keys(changes);
+  if (!fields.length) return;
+  const inside = (a, b) => !from || (a >= from && (!to || (!!b && b <= to)));
+  for (const [k, month] of Object.entries(exp.months || {})) if (inside(k, k)) fields.forEach(x => delete month[x]);
+  exp.rules = (exp.rules || []).filter(r => {
+    if (r.skip || !inside(r.from, r.to)) return true;
+    fields.forEach(x => delete r.patch[x]);
+    return Object.keys(r.patch).length > 0;
+  });
+  if (from) exp.rules.push({ from, to, patch: { ...changes } });
+  else {
+    const { day, ...rest } = changes;
+    Object.assign(exp, rest);
+    if (day) exp.date = exp.date.slice(0, 8) + day;
+  }
 }
 
 function editExpense(id) {
@@ -113,15 +185,68 @@ function editExpense(id) {
   if (!exp) return;
   const v = expenseView(exp, personalBounds());
   PersonalForm.editingId = id;
-  $('personalExpenseDesc').value = exp.desc || '';
-  $('personalExpenseCategory').value = exp.category || '';
+  PersonalForm.editKey = v._key;
+  $('personalExpenseDesc').value = v.desc || '';
+  $('personalExpenseCategory').value = v.category || '';
   $('personalExpenseDate').value = v._date || exp.date || '';
   $('personalExpenseValue').value = v._value;
   $('personalExpenseStatus').value = v._status || 'pending';
   $('personalExpenseRecurrence').value = exp.recurrence || 'none';
   $('personalExpenseNotes').value = v._notes || '';
-  $('personalExpenseSave').textContent = exp.recurrence === 'monthly' ? 'Atualizar este mês' : 'Atualizar despesa';
+  $('personalExpenseUntil').value = exp.until || '';
+  $('personalExpenseSave').textContent = 'Atualizar despesa';
+  refreshUntilField();
   $('personalFinancePageCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ---------- janela de alcance (alterar ou excluir despesa mensal) ---------- */
+function openExpenseScope(mode, pending) {
+  PersonalForm.pending = { mode, ...pending };
+  const del = mode === 'delete';
+  $('pfScopeTitle').textContent = del ? 'Excluir despesa mensal' : 'Alterar despesa mensal';
+  $('pfScopeHelp').textContent = del
+    ? 'Escolha o que excluir. Os meses fora do alcance continuam no histórico.'
+    : `Escolha onde a alteração vale. No vencimento muda o dia; para mudar o mês de início, use "Toda a despesa".`;
+  $('pfScopeFrom').value = pending.key;
+  $('pfScopeTo').value = pending.key;
+  $$('[data-pf-scope]').forEach(b => { b.classList.toggle('danger', del); b.classList.toggle('primary', !del && b.dataset.pfScope === 'onward'); });
+  refreshScopeLabels();
+  openModal('ovExpenseScope');
+}
+
+function refreshScopeLabels() {
+  const from = $('pfScopeFrom').value || PersonalForm.pending.key, to = $('pfScopeTo').value || from;
+  const labels = { one: `Só ${keyBR(from)}`, onward: `De ${keyBR(from)} em diante`, period: `De ${keyBR(from)} até ${keyBR(to)}`, all: 'Toda a despesa' };
+  $$('[data-pf-scope]').forEach(b => { b.textContent = labels[b.dataset.pfScope]; });
+}
+
+function applyExpenseScope(scope) {
+  const p = PersonalForm.pending, exp = p && expenses().find(x => x.id === p.id);
+  if (!exp) return closeModal('ovExpenseScope');
+  const from = $('pfScopeFrom').value || p.key, to = scope === 'one' ? from : scope === 'onward' ? '' : $('pfScopeTo').value || from;
+  if (scope === 'period' && to < from) return alert('O mês final não pode ser antes do mês inicial.');
+  if (p.mode === 'delete') {
+    const whole = scope === 'all' || (scope === 'onward' && from <= exp.date.slice(0, 7));
+    if (whole && !confirm(`Excluir a despesa "${exp.desc || 'sem descrição'}" por completo, com todo o histórico?`)) return;
+    pushHistory();
+    if (whole) state.personalExpenses = expenses().filter(x => x !== exp);
+    else if (scope === 'onward') {
+      const last = keyAdd(from, -1);
+      exp.until = exp.until && exp.until < last ? exp.until : last;
+    } else (exp.rules ||= []).push({ from, to, skip: true });
+    exp.updatedAt = nowISO();
+    save(); renderPersonal();
+    if (PersonalForm.editingId === p.id) clearExpenseForm();
+  } else {
+    pushHistory();
+    applyExpenseBasics(exp, p);
+    if (scope === 'all') {
+      applyExpenseChanges(exp, p.changes);
+      if (p.shift) exp.date = keyAdd(exp.date.slice(0, 7), p.shift) + exp.date.slice(7);
+    } else applyExpenseChanges(exp, p.changes, from, to);
+    finishExpenseForm();
+  }
+  closeModal('ovExpenseScope');
 }
 
 function toggleExpensePaid(id) {
@@ -153,6 +278,7 @@ function moveExpense(id, dir) {
 
 function deleteExpense(id) {
   const exp = expenses().find(x => x.id === id);
+  if (exp?.recurrence === 'monthly') return openExpenseScope('delete', { id, key: personalBounds().key });
   if (!exp || !confirm(`Excluir a despesa "${exp.desc || 'sem descrição'}"?`)) return;
   pushHistory();
   state.personalExpenses = expenses().filter(x => x.id !== id);

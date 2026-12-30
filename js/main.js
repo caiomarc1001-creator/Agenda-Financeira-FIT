@@ -23,7 +23,7 @@ function renderAll() {
 }
 
 /* ---------- telas ---------- */
-const setScreen = label => { const b = $('activeScreenBadge'); b.textContent = label; b.title = 'Tela/função atual: ' + label; };
+const setScreen = label => { document.body.dataset.screen = label; }; /* o nome da tela atual fica só no corpo da página; o botão "Agenda" do cabeçalho foi removido */
 
 function applyModes() {
   applySurgeonMode();
@@ -276,6 +276,10 @@ function bindEvents() {
   on('personalExpenseFilterStatus', 'change', renderPersonal);
   on('personalExpenseSort', 'change', e => { state.ui.personalExpenseSort = e.target.value || 'manual'; save(); renderPersonal(); });
   on('personalExpenseList', 'click', onExpenseAction);
+  on('personalExpenseRecurrence', 'change', refreshUntilField);
+  on('pfScopeClose', 'click', () => closeModal('ovExpenseScope'));
+  ['pfScopeFrom', 'pfScopeTo'].forEach(id => on(id, 'change', refreshScopeLabels));
+  $$('[data-pf-scope]').forEach(b => b.addEventListener('click', () => applyExpenseScope(b.dataset.pfScope)));
 
   bindAdmin();
   $$('.ov').forEach(ov => ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('open'); }));
